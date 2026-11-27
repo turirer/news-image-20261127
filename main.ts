@@ -1,11 +1,36 @@
-// A working news-image-daily entry (Node 22, standard library only): its image is the entry.png beside this file, and
-// the program copies it to /output/entry.png. A starting point, not a winner: replace the image. The gate takes a
-// whole PNG or JPEG of at most 1 MiB and 1024 by 1024 pixels, and the judge sees exactly the bytes copied.
+// news-image-20261127 entrypoint (Node 22, standard library only).
 //
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+// The picture for Friday 27 November 2026 is the entry.png beside this
+// file, drawn ahead of time by build_image.py. This program's whole job
+// is to check the file really is a PNG and then place an exact copy in
+// the output folder the grader reads.
+//
+// In the grading container that folder is /output; anywhere else the
+// MAKEFUN_OUTPUT_DIR variable names the folder instead:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-copyFileSync(new URL('./entry.png', import.meta.url), join(process.env.MAKEFUN_OUTPUT_DIR ?? '/output', 'entry.png'));
+const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+const folder = fileURLToPath(new URL('.', import.meta.url));
+const picture = join(folder, 'entry.png');
+const targetDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const destination = join(targetDir, 'entry.png');
+
+const data = readFileSync(picture);
+
+const startsWithSignature =
+  data.length > SIGNATURE.length &&
+  SIGNATURE.every((byte, i) => data[i] === byte);
+if (!startsWithSignature) {
+  throw new Error('entry.png does not begin with the PNG signature');
+}
+
+mkdirSync(targetDir, { recursive: true });
+writeFileSync(destination, data);
+
+// The judge sees exactly these bytes, so say what was handed over.
+console.log(`entry.png (${data.length} bytes) copied to ${destination}`);
